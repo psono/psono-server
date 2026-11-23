@@ -241,6 +241,7 @@ class MetadataShareTest(APITestCaseExtended):
                 "secrets": [
                     {
                         "id": str(self.test_secret_obj.id),
+                        "link_id": self.link_id,
                         "write_date": self.test_secret_obj.write_date.isoformat(),
                     }
                 ],
