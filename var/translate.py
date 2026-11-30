@@ -13,6 +13,7 @@ client = OpenAI(
 
 LANGUAGE_CODES = [
     "ar",
+    "da",
     "de",
     "es",
     "fr",
@@ -21,10 +22,12 @@ LANGUAGE_CODES = [
     "ja",
     "ko",
     "nl",
+    "no",
     "ru",
     "pl",
     "pt",
     "pt-br",
+    "sv",
     "tr",
     "uk",
     "zh-cn",

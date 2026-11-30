@@ -40,12 +40,13 @@ class MetadataDatastoreView(GenericAPIView):
         secrets = []
         for secret_link in (
             Secret_Link.objects.select_related("secret")
-            .only("secret_id", "secret__write_date")
+            .only("link_id", "secret_id", "secret__write_date")
             .filter(parent_datastore_id=datastore.id)
         ):
             secrets.append(
                 {
                     "id": secret_link.secret_id,
+                    "link_id": secret_link.link_id,
                     "write_date": secret_link.secret.write_date.isoformat(),
                 }
             )
