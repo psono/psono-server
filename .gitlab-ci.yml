@@ -87,6 +87,7 @@ run-unittests-ubuntu:
   except:
     - schedules
   stage: test
+  coverage: '/^TOTAL\s+\d+\s+\d+\s+(\d+(?:\.\d+)?%)\s*$/'
   image: docker:25.0.3-git
   services:
     - name: docker:25-dind
