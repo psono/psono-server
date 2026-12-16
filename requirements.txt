@@ -96,7 +96,7 @@ django-filter==2.4.0
     # via -r requirements.in
 django-redis==5.4.0
     # via -r requirements.in
-django-storages[azure,boto3,google,libcloud,sftp]==1.14.2
+django-storages[azure,boto3,google,libcloud,sftp]==1.14.6
     # via -r requirements.in
 django-timezone-field==7.1
     # via -r requirements.in
