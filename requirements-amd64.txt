@@ -6,7 +6,7 @@
 #
 googleapis-common-protos==1.75.0
     # via opentelemetry-exporter-otlp-proto-grpc
-grpcio==1.76.0
+grpcio==1.86.1
     # via opentelemetry-exporter-otlp-proto-grpc
 opentelemetry-api==1.45.2
     # via
