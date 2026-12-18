@@ -117,10 +117,8 @@ google-auth==2.55.0
     #   google-cloud-storage
 google-cloud-core==2.6.0
     # via google-cloud-storage
-google-cloud-storage==2.14.0
-    # via
-    #   -r requirements.in
-    #   django-storages
+google-cloud-storage==3.18.2
+    # via django-storages
 google-crc32c==1.8.0
     # via
     #   google-cloud-storage
