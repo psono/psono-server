@@ -13,8 +13,6 @@ asgiref==3.11.1
     #   daphne
     #   django
     #   django-countries
-asn1crypto==1.5.1
-    # via webauthn
 attrs==26.1.0
     # via
     #   jsonschema
@@ -119,10 +117,8 @@ google-auth==2.55.0
     #   google-cloud-storage
 google-cloud-core==2.6.0
     # via google-cloud-storage
-google-cloud-storage==2.14.0
-    # via
-    #   -r requirements.in
-    #   django-storages
+google-cloud-storage==3.18.2
+    # via django-storages
 google-crc32c==1.8.0
     # via
     #   google-cloud-storage
@@ -182,9 +178,13 @@ psycopg[binary]==3.3.2
 psycopg-binary==3.3.2
     # via psycopg
 pyasn1==0.6.5
-    # via pyasn1-modules
+    # via
+    #   pyasn1-modules
+    #   webauthn
 pyasn1-modules==0.4.2
-    # via google-auth
+    # via
+    #   google-auth
+    #   webauthn
 pycparser==3.0
     # via cffi
 pycryptodomex==3.19.1
@@ -263,7 +263,7 @@ urllib3==2.8.0
     #   django-anymail
     #   requests
     #   sentry-sdk
-webauthn==2.7.0
+webauthn==3.0.1
     # via -r requirements.in
 yubico-client==1.12.0
     # via -r requirements.in
