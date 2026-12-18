@@ -34,7 +34,7 @@ class APIKeyAccessInspectView(GenericAPIView):
 
     def post(self, request, *args, **kwargs):
         """
-        Returns all ids of available secrets
+        Returns metadata for linked secrets the API key owner can currently read.
         """
         serializer = ReadAPIKeyInspectSerializer(
             data=request.data, context=self.get_serializer_context()

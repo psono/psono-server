@@ -10,6 +10,7 @@ import string
 import binascii
 import json
 import os
+from uuid import uuid4
 
 import nacl.secret
 import nacl.utils
@@ -306,3 +307,150 @@ class CreateApiKeyAccessInspectTest(APITestCaseExtended):
             response_data["api_key_secrets"][0]["write_date"],
             self.test_secret_obj.write_date.isoformat(),
         )
+
+    def test_inspection_omits_secret_after_share_revocation(self):
+        share = models.Share.objects.create(
+            user=self.test_user_obj2, data=b"share", data_nonce="share-nonce"
+        )
+        share_right = models.User_Share_Right.objects.create(
+            share=share,
+            creator=self.test_user_obj2,
+            user=self.test_user_obj,
+            read=True,
+            accepted=True,
+        )
+        shared_secret = models.Secret.objects.create(
+            user=self.test_user_obj2, data=b"secret", data_nonce="shared-secret-nonce"
+        )
+        models.Secret_Link.objects.create(
+            secret=shared_secret, link_id=uuid4(), parent_share=share
+        )
+        models.API_Key_Secret.objects.create(
+            api_key=self.test_api_key_obj, secret=shared_secret
+        )
+
+        url = reverse("api_key_access_inspect")
+        data = {"api_key_id": self.test_api_key_obj.id}
+        owned_metadata = {
+            "secret_id": str(self.test_secret_obj.id),
+            "write_date": self.test_secret_obj.write_date.isoformat(),
+        }
+
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertCountEqual(
+            json.loads(response.data)["api_key_secrets"],
+            [
+                owned_metadata,
+                {
+                    "secret_id": str(shared_secret.id),
+                    "write_date": shared_secret.write_date.isoformat(),
+                },
+            ],
+        )
+
+        share_right.delete()
+        shared_secret.data = b"updated secret"
+        shared_secret.save()
+
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(json.loads(response.data)["api_key_secrets"], [owned_metadata])
+
+    def test_inspection_query_count_for_twenty_secrets(self):
+        def create_share_tree(name, parent=None):
+            share = models.Share.objects.create(
+                user=self.test_user_obj2, data=b"share", data_nonce=name
+            )
+            return models.Share_Tree.objects.create(
+                share=share,
+                path=f"{parent.path}.{name}" if parent else name,
+                parent_share=parent.share if parent else None,
+            )
+
+        user_share = create_share_tree("user_share")
+        group_share = create_share_tree("group_share")
+        models.User_Share_Right.objects.create(
+            user=self.test_user_obj, share=user_share.share, read=True, accepted=True
+        )
+        group = models.Group.objects.create(name="Inspection test group")
+        models.User_Group_Membership.objects.create(
+            user=self.test_user_obj, group=group, accepted=True
+        )
+        models.Group_Share_Right.objects.create(
+            group=group, share=group_share.share, read=True
+        )
+        shares = {
+            "direct_user": user_share.share,
+            "direct_group": group_share.share,
+            "inherited_user": create_share_tree("child", parent=user_share).share,
+            "inherited_group": create_share_tree("child", parent=group_share).share,
+            "denied": create_share_tree("unreadable_share").share,
+        }
+
+        self.test_api_key_secret_obj.delete()
+        secrets = models.Secret.objects.bulk_create(
+            [models.Secret(data=b"secret", data_nonce=uuid4().hex) for _ in range(20)]
+        )
+        models.API_Key_Secret.objects.bulk_create(
+            [
+                models.API_Key_Secret(api_key=self.test_api_key_obj, secret=secret)
+                for secret in secrets
+            ]
+        )
+        secret_ids = [secret.id for secret in secrets]
+
+        datastore = ("datastore",)
+        direct = ("direct_user", "direct_group")
+        inherited = ("inherited_user", "inherited_group")
+        # Key, associations with timestamps, and secret links are three queries.
+        # Datastores add one, direct share checks add two, and inheritance adds one.
+        cases = (
+            (("unlinked",), 3),
+            (datastore, 4),
+            (direct, 5),
+            (inherited, 6),
+            (datastore + direct, 6),
+            (datastore + inherited, 7),
+            (direct + inherited, 6),
+            (datastore + direct + inherited + ("denied",), 7),
+        )
+        url = reverse("api_key_access_inspect")
+        data = {"api_key_id": self.test_api_key_obj.id}
+
+        for access_paths, query_count in cases:
+            with self.subTest(access_paths=access_paths):
+                models.Secret_Link.objects.filter(secret_id__in=secret_ids).delete()
+                links = []
+                expected_metadata = []
+                for index, secret in enumerate(secrets):
+                    access = access_paths[index % len(access_paths)]
+                    if access == "unlinked":
+                        continue
+                    parent_datastore = (
+                        self.test_datastore1_obj if access == "datastore" else None
+                    )
+                    links.append(
+                        models.Secret_Link(
+                            secret=secret,
+                            link_id=uuid4(),
+                            parent_datastore=parent_datastore,
+                            parent_share=shares.get(access),
+                        )
+                    )
+                    if access != "denied":
+                        expected_metadata.append(
+                            {
+                                "secret_id": str(secret.id),
+                                "write_date": secret.write_date.isoformat(),
+                            }
+                        )
+                models.Secret_Link.objects.bulk_create(links)
+
+                with self.assertNumQueries(query_count):
+                    response = self.client.post(url, data)
+
+                self.assertEqual(response.status_code, status.HTTP_200_OK)
+                self.assertCountEqual(
+                    json.loads(response.data)["api_key_secrets"], expected_metadata
+                )
